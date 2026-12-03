@@ -158,6 +158,8 @@ struct HostInfo {
   std::size_t host_name_size;
   // Optional; an empty string means the peer version is unknown.
   char app_version[64];
+  // Optional Wake-on-LAN MAC address ("AA:BB:CC:DD:EE:FF"); empty if unavailable.
+  char wol_mac[18];
   // Optional on the wire; missing or unrecognized values are unknown.
   HostPlatform platform;
   char** display_list;

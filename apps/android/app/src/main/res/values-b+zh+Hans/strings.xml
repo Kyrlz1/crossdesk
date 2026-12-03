@@ -441,4 +441,17 @@
     <string name="text_67fd1a79584af52f" formatted="false">"会话设置"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"全局默认设置"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"使用设备专属设置"</string>
+    <string name="text_wol_wake" formatted="false">"远程开机"</string>
+    <string name="text_wol_settings" formatted="false">"唤醒设置"</string>
+    <string name="text_wol_mac_label" formatted="false">"MAC 地址"</string>
+    <string name="text_wol_mac_hint" formatted="false">"留空保存可清除；首次连上电脑时也会自动获取。"</string>
+    <string name="text_wol_broadcast_label" formatted="false">"广播地址（可选）"</string>
+    <string name="text_wol_broadcast_hint" formatted="false">"默认自动使用当前局域网广播"</string>
+    <string name="text_wol_port_label" formatted="false">"UDP 端口（可选）"</string>
+    <string name="text_wol_sent" formatted="false">"已向 {0} 发送唤醒包"</string>
+    <string name="text_wol_failed" formatted="false">"唤醒包发送失败，请检查局域网连接"</string>
+    <string name="text_wol_missing_mac" formatted="false">"尚未配置 MAC 地址，请先连接一次电脑或在唤醒设置中填写"</string>
+    <string name="text_wol_invalid_mac" formatted="false">"请输入有效的 MAC 地址（如 AA:BB:CC:DD:EE:FF）"</string>
+    <string name="text_wol_invalid_port" formatted="false">"端口范围需在 1-65535 之间"</string>
+    <string name="text_wol_saved" formatted="false">"唤醒设置已保存"</string>
 </resources>

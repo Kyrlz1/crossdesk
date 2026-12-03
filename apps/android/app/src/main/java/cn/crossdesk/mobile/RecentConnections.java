@@ -74,6 +74,17 @@ final class RecentConnections {
         String alias = item.optString("alias");
         return alias.isEmpty() ? item.optString("name", item.optString("id")) : alias;
     }
+    static String wolMac(JSONObject item) {
+        return item == null ? "" : WakeOnLan.normalizeMac(item.optString("wolMac", ""));
+    }
+    static String wolBroadcast(JSONObject item) {
+        return item == null ? "" : item.optString("wolBroadcast", "").trim();
+    }
+    static int wolPort(JSONObject item) {
+        if (item == null) return WakeOnLan.DEFAULT_PORT;
+        int port = item.optInt("wolPort", WakeOnLan.DEFAULT_PORT);
+        return (port >= 1 && port <= 65535) ? port : WakeOnLan.DEFAULT_PORT;
+    }
     static Set<String> groups(JSONObject item) {
         Set<String> names = new TreeSet<>();
         JSONArray groups = item.optJSONArray("groups");
@@ -129,6 +140,44 @@ final class RecentConnections {
             throw new IllegalStateException(error);
         }
         preferences.edit().putString(key(server), records.toString()).apply();
+    }
+    void editWol(String server, String id, String mac, String broadcast, int port) {
+        JSONArray records = list(server);
+        JSONObject item = find(records, id);
+        if (item == null) return;
+        String normalizedMac = WakeOnLan.normalizeMac(mac);
+        String trimmedBroadcast = broadcast == null ? "" : broadcast.trim();
+        try {
+            if (normalizedMac.isEmpty()) {
+                item.remove("wolMac");
+                item.remove("wolBroadcast");
+                item.remove("wolPort");
+                item.remove("wolMacManual");
+            } else {
+                item.put("wolMac", normalizedMac);
+                item.put("wolMacManual", true);
+                if (trimmedBroadcast.isEmpty()) item.remove("wolBroadcast");
+                else item.put("wolBroadcast", trimmedBroadcast);
+                if (port >= 1 && port <= 65535 && port != WakeOnLan.DEFAULT_PORT) item.put("wolPort", port);
+                else item.remove("wolPort");
+            }
+        } catch (JSONException error) {
+            throw new IllegalStateException(error);
+        }
+        preferences.edit().putString(key(server), records.toString()).apply();
+    }
+    void updateAutoWolMac(String server, String id, String mac) {
+        String normalizedMac = WakeOnLan.normalizeMac(mac);
+        if (normalizedMac.isEmpty()) return;
+        JSONArray all = list(server);
+        JSONObject item = find(all, id);
+        if (item == null) return;
+        if (item.optBoolean("wolMacManual", false) && !wolMac(item).isEmpty()) return;
+        if (normalizedMac.equals(wolMac(item))) return;
+        try {
+            item.put("wolMac", normalizedMac);
+        } catch (JSONException ignored) { return; }
+        preferences.edit().putString(key(server), all.toString()).apply();
     }
     void save(String server,String id,String name,String platform,boolean remember,String password)throws Exception{
         save(server,id,name,platform,remember,password,"");

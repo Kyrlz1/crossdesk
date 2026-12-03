@@ -135,6 +135,7 @@ int main() {
   host.type = crossdesk::ControlType::host_infomation;
   std::strcpy(host.i.host_name, "Test Mac");
   std::strcpy(host.i.app_version, "1.5.3-2-20260928");
+  std::strcpy(host.i.wol_mac, "aa-bb-cc-dd-ee-ff");
   host.i.platform = crossdesk::HostPlatform::MacOS;
   host.i.host_name_size = std::strlen(host.i.host_name);
   host.i.display_list = display_names;
@@ -148,6 +149,7 @@ int main() {
                    parsed_host.i.display_num == 1 &&
                    std::string(parsed_host.i.host_name) == "Test Mac" &&
                    std::string(parsed_host.i.app_version) == "1.5.3-2-20260928" &&
+                   std::string(parsed_host.i.wol_mac) == "AA:BB:CC:DD:EE:FF" &&
                    parsed_host.i.platform == crossdesk::HostPlatform::MacOS &&
                    std::string(parsed_host.i.display_list[0]) ==
                        "Built-in Display" &&
@@ -155,6 +157,15 @@ int main() {
                    parsed_host.i.bottom[0] == 1600,
                "host information JSON round trip failed");
   crossdesk::FreeRemoteAction(parsed_host);
+
+  crossdesk::RemoteAction legacy_host{};
+  ok &= Expect(legacy_host.from_json(
+                   "{\"type\":3,\"host_info\":{\"host_name\":\"Legacy\","
+                   "\"display_num\":0,\"displays\":[],"
+                   "\"wol_mac\":\"not-a-mac\"}}") &&
+                   legacy_host.i.wol_mac[0] == '\0',
+               "invalid wol_mac should be ignored without failing host_info");
+  crossdesk::FreeRemoteAction(legacy_host);
 
   auto advertised = crossdesk::MakeHostInformation("Host", {}, true,
                                                    "1.5.3-20260928");

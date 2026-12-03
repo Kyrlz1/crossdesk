@@ -447,6 +447,19 @@ final class LocalizationKeys {
         IDS.put("会话设置", R.string.text_67fd1a79584af52f);
         IDS.put("全局默认设置", R.string.text_d0b0efe140f0cc9b);
         IDS.put("使用设备专属设置", R.string.text_4feba0a7897ea788);
+        IDS.put("远程开机", R.string.text_wol_wake);
+        IDS.put("唤醒设置", R.string.text_wol_settings);
+        IDS.put("MAC 地址", R.string.text_wol_mac_label);
+        IDS.put("留空保存可清除；首次连上电脑时也会自动获取。", R.string.text_wol_mac_hint);
+        IDS.put("广播地址（可选）", R.string.text_wol_broadcast_label);
+        IDS.put("默认自动使用当前局域网广播", R.string.text_wol_broadcast_hint);
+        IDS.put("UDP 端口（可选）", R.string.text_wol_port_label);
+        IDS.put("已向 {0} 发送唤醒包", R.string.text_wol_sent);
+        IDS.put("唤醒包发送失败，请检查局域网连接", R.string.text_wol_failed);
+        IDS.put("尚未配置 MAC 地址，请先连接一次电脑或在唤醒设置中填写", R.string.text_wol_missing_mac);
+        IDS.put("请输入有效的 MAC 地址（如 AA:BB:CC:DD:EE:FF）", R.string.text_wol_invalid_mac);
+        IDS.put("端口范围需在 1-65535 之间", R.string.text_wol_invalid_port);
+        IDS.put("唤醒设置已保存", R.string.text_wol_saved);
     }
     private LocalizationKeys() {}
 }

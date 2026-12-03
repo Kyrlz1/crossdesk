@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <ifaddrs.h>
 
 #include "rd_log.h"
 
@@ -51,6 +53,63 @@ std::string GetMac() {
   }
   close(socket_fd);
   return result;
+}
+
+std::string GetWakeOnLanMac() {
+  struct ifaddrs* addresses = nullptr;
+  if (getifaddrs(&addresses) != 0) return {};
+
+  const int socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
+  if (socket_fd < 0) {
+    freeifaddrs(addresses);
+    return {};
+  }
+
+  std::string best_mac;
+  int best_score = -1;
+  for (struct ifaddrs* cursor = addresses; cursor; cursor = cursor->ifa_next) {
+    if (!cursor->ifa_name || !(cursor->ifa_flags & IFF_UP) ||
+        (cursor->ifa_flags & IFF_LOOPBACK) ||
+        (cursor->ifa_flags & IFF_POINTOPOINT)) {
+      continue;
+    }
+    std::error_code error;
+    const std::filesystem::path sys_dir =
+        std::filesystem::path("/sys/class/net") / cursor->ifa_name;
+    if (!std::filesystem::exists(sys_dir / "device", error)) continue;
+
+    struct ifreq request = {};
+    std::strncpy(request.ifr_name, cursor->ifa_name,
+                 sizeof(request.ifr_name) - 1);
+    if (ioctl(socket_fd, SIOCGIFHWADDR, &request) < 0) continue;
+
+    const auto* bytes =
+        reinterpret_cast<const unsigned char*>(request.ifr_hwaddr.sa_data);
+    bool all_zero = true;
+    bool all_ff = true;
+    for (int i = 0; i < 6; ++i) {
+      if (bytes[i] != 0x00) all_zero = false;
+      if (bytes[i] != 0xFF) all_ff = false;
+    }
+    if (all_zero || all_ff) continue;
+
+    const bool is_wireless =
+        std::filesystem::exists(sys_dir / "wireless", error);
+    const bool has_ipv4 =
+        cursor->ifa_addr && cursor->ifa_addr->sa_family == AF_INET;
+    const int score = (is_wireless ? 0 : 2) + (has_ipv4 ? 1 : 0);
+    if (score > best_score) {
+      char formatted[18] = {};
+      std::snprintf(formatted, sizeof(formatted),
+                    "%.2X:%.2X:%.2X:%.2X:%.2X:%.2X",
+                    bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
+      best_score = score;
+      best_mac = formatted;
+    }
+  }
+  close(socket_fd);
+  freeifaddrs(addresses);
+  return best_mac;
 }
 
 std::string GetHostName() {

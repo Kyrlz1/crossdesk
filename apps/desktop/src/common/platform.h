@@ -12,6 +12,7 @@
 namespace crossdesk {
 
 std::string GetMac();
+std::string GetWakeOnLanMac();
 std::string GetHostName();
 bool IsWaylandSession();
 

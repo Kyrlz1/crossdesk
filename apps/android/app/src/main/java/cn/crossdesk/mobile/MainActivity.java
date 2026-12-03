@@ -404,6 +404,21 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         Runnable actions=()->showRecentActions(server,item);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
+        boolean online=recentPresence.isOnline(id,android.os.SystemClock.elapsedRealtime());
+        String wolMac=RecentConnections.wolMac(item);
+        if(!wolMac.isEmpty()&&(!online||id.contains(":"))){
+            GradientDrawable wakeCapsule = ui.background(dark ? INK : BACKGROUND, 9);
+            wakeCapsule.setStroke(Math.max(1, dp(0.75f)), dark ? 0xFF434348 : LINE);
+            FrameLayout wakeButton = new FrameLayout(this);
+            wakeButton.setBackground(new InsetDrawable(wakeCapsule, dp(9), dp(13.5f), dp(9), dp(13.5f)));
+            wakeButton.setClickable(true);
+            wakeButton.setFocusable(true);
+            wakeButton.setContentDescription(L10n.tr("远程开机"));
+            wakeButton.setOnClickListener(v -> triggerWakeOnLan(item));
+            View powerIcon = ui.icon("power", dark ? Color.WHITE : INK);
+            wakeButton.addView(powerIcon, new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+            preview.addView(wakeButton, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.START));
+        }
         GradientDrawable capsule = ui.background(dark ? INK : BACKGROUND, 9);
         capsule.setStroke(Math.max(1, dp(0.75f)), dark ? 0xFF434348 : LINE);
         ImageButton more = new ImageButton(this);
@@ -424,21 +439,95 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         }
         LinearLayout details=row();TextView detail=text(id.contains(":") ? id : "ID "+id,10,false);detail.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));detail.setTextColor(SECONDARY);detail.setSingleLine();detail.setEllipsize(TextUtils.TruncateAt.END);details.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
         if(item.optBoolean("remember")){View key=ui.icon("key",SECONDARY);key.setContentDescription(L10n.tr("已保存密码"));LinearLayout.LayoutParams keySize=ui.size(10,10);keySize.leftMargin=dp(4);details.addView(key,keySize);}
-        boolean online=recentPresence.isOnline(id,android.os.SystemClock.elapsedRealtime());String availability=id.contains(":")?"IP":online?L10n.tr("在线"):L10n.tr("离线");TextView presence=text(availability,10,true);presence.setSingleLine();presence.setTextColor(online?GREEN:SECONDARY);LinearLayout.LayoutParams presenceSize=ui.size(-2,-2);presenceSize.leftMargin=dp(5);details.addView(presence,presenceSize);caption.addView(details);card.addView(caption);
+        String availability=id.contains(":")?"IP":online?L10n.tr("在线"):L10n.tr("离线");TextView presence=text(availability,10,true);presence.setSingleLine();presence.setTextColor(online?GREEN:SECONDARY);LinearLayout.LayoutParams presenceSize=ui.size(-2,-2);presenceSize.leftMargin=dp(5);details.addView(presence,presenceSize);caption.addView(details);card.addView(caption);
         card.setContentDescription(L10n.tr("连接 ")+title+"，ID "+id+(item.optBoolean("remember")?L10n.tr("，已保存密码"):"")+"，"+availability);card.setClickable(true);card.setFocusable(true);card.setOnClickListener(v->promptConnection(id));
         card.setOnLongClickListener(v->{actions.run();return true;});return card;
     }
     private void showRecentActions(String server, JSONObject item) {
         String id = item.optString("id");
-        String[] actions = {L10n.tr("连接"), L10n.tr("修改名称"), L10n.tr("修改分组"), L10n.tr("删除记录")};
-        new AlertDialog.Builder(this).setTitle(RecentConnections.displayName(item)).setItems(actions, (dialog, index) -> {
-            switch (index) {
-                case 0: promptConnection(id); break;
-                case 1: editRecentDevice(server, item, false); break;
-                case 2: editRecentDevice(server, item, true); break;
-                case 3: history.delete(server, id); home(""); break;
+        boolean hasWol = !RecentConnections.wolMac(item).isEmpty();
+        List<String> labels = new ArrayList<>();
+        List<Runnable> handlers = new ArrayList<>();
+        labels.add(L10n.tr("连接"));
+        handlers.add(() -> promptConnection(id));
+        if (hasWol) {
+            labels.add(L10n.tr("远程开机"));
+            handlers.add(() -> triggerWakeOnLan(item));
+        }
+        labels.add(L10n.tr("唤醒设置"));
+        handlers.add(() -> editWolSettings(server, item));
+        labels.add(L10n.tr("修改名称"));
+        handlers.add(() -> editRecentDevice(server, item, false));
+        labels.add(L10n.tr("修改分组"));
+        handlers.add(() -> editRecentDevice(server, item, true));
+        labels.add(L10n.tr("删除记录"));
+        handlers.add(() -> { history.delete(server, id); home(""); });
+        new AlertDialog.Builder(this).setTitle(RecentConnections.displayName(item))
+            .setItems(labels.toArray(new String[0]), (dialog, index) -> handlers.get(index).run()).show();
+    }
+    private void triggerWakeOnLan(JSONObject item) {
+        String mac = RecentConnections.wolMac(item);
+        if (mac.isEmpty()) {
+            toast(L10n.tr("尚未配置 MAC 地址，请先连接一次电脑或在唤醒设置中填写"));
+            return;
+        }
+        String broadcast = RecentConnections.wolBroadcast(item);
+        int port = RecentConnections.wolPort(item);
+        WakeOnLan.sendAsync(mac, broadcast, port, result -> {
+            if (isFinishing()) return;
+            if (result.success) toast(L10n.format("已向 {0} 发送唤醒包", result.mac));
+            else toast(L10n.tr("唤醒包发送失败，请检查局域网连接"));
+        });
+    }
+    private void editWolSettings(String server, JSONObject item) {
+        String id = item.optString("id");
+        String title = RecentConnections.displayName(item);
+        LinearLayout fields = column();
+        fields.setPadding(dp(22), dp(12), dp(22), 0);
+        TextView subtitle = text(title + " · " + (id.contains(":") ? id : "ID " + id), 13, false);
+        subtitle.setTextColor(SECONDARY);
+        fields.addView(subtitle);
+        ui.gap(fields, 10);
+        fields.addView(text(L10n.tr("MAC 地址"), 13, true));
+        EditText macInput = field("AA:BB:CC:DD:EE:FF", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        macInput.setText(RecentConnections.wolMac(item));
+        fields.addView(macInput, ui.size(-1, 48));
+        TextView hint = text(L10n.tr("留空保存可清除；首次连上电脑时也会自动获取。"), 12, false);
+        hint.setTextColor(SECONDARY);
+        fields.addView(hint);
+        ui.gap(fields, 12);
+        fields.addView(text(L10n.tr("广播地址（可选）"), 13, false));
+        EditText broadcastInput = field(L10n.tr("默认自动使用当前局域网广播"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        broadcastInput.setText(RecentConnections.wolBroadcast(item));
+        fields.addView(broadcastInput, ui.size(-1, 48));
+        ui.gap(fields, 8);
+        fields.addView(text(L10n.tr("UDP 端口（可选）"), 13, false));
+        EditText portInput = field(String.valueOf(WakeOnLan.DEFAULT_PORT), InputType.TYPE_CLASS_NUMBER);
+        int currentPort = RecentConnections.wolPort(item);
+        if (currentPort != WakeOnLan.DEFAULT_PORT) portInput.setText(String.valueOf(currentPort));
+        fields.addView(portInput, ui.size(-1, 48));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(fields);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(L10n.tr("唤醒设置"))
+            .setView(scroll).setNegativeButton(L10n.tr("取消"), null)
+            .setPositiveButton(L10n.tr("保存"), null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String rawMac = macInput.getText().toString().trim();
+            if (!rawMac.isEmpty() && WakeOnLan.normalizeMac(rawMac).isEmpty()) {
+                toast(L10n.tr("请输入有效的 MAC 地址（如 AA:BB:CC:DD:EE:FF）"));
+                return;
             }
-        }).show();
+            int port = WakeOnLan.parsePort(portInput.getText().toString());
+            if (port < 0) {
+                toast(L10n.tr("端口范围需在 1-65535 之间"));
+                return;
+            }
+            history.editWol(server, id, rawMac, broadcastInput.getText().toString(), port);
+            dialog.dismiss();
+            renderRecentConnections();
+            toast(L10n.tr("唤醒设置已保存"));
+        });
     }
     private void editRecentDevice(String server, JSONObject item, boolean editGroups) {
         String id = item.optString("id");
@@ -1171,6 +1260,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         JSONObject info=message.optJSONObject("host_info");
         if(info!=null){
             hostPlatform=info.optString("platform","");JSONArray list=info.optJSONArray("displays");if(list!=null)displays=list;history.metadata(serverKey(),connectedRemote,info.optString("host_name"),hostPlatform);
+            history.updateAutoWolMac(serverKey(),connectedRemote,info.optString("wol_mac",""));
             if(controls!=null)controls.setHostPlatform(hostPlatform);
             if(video!=null)video.refreshCursorVisibility();
             if(controls!=null)controls.refreshTouchCapability();

@@ -700,6 +700,10 @@ std::string GuiRuntime::BuildHostInformation(bool advertise_trust,
     const std::vector<DisplayResolutionPreference>& preferences) {
   auto action = MakeHostInformation(GetHostName(), devices_.host_display_list(),
       UserSessionFeaturesAvailable(), CROSSDESK_VERSION, kClientPlatform);
+  if (const std::string wol_mac = GetWakeOnLanMac();
+      !wol_mac.empty() && wol_mac.size() < sizeof(action.i.wol_mac)) {
+    std::memcpy(action.i.wol_mac, wol_mac.c_str(), wol_mac.size() + 1);
+  }
   action.display_resolutions = QueryHostDisplayResolutions();
   action.preferred_display_resolutions = preferences;
   action.i.supports_video_settings = true;

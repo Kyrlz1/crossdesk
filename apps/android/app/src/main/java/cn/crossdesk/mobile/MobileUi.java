@@ -143,6 +143,9 @@ final class MobileUi {
                 case "unlock":c.drawRoundRect(5,10,19,22,2,2,paint);c.drawArc(8,2,16,15,180,150,false,paint);c.drawPoint(12,16,paint);break;
                 case "clipboard":c.drawRoundRect(4,4,20,22,2,2,paint);c.drawRoundRect(8,2,16,7,2,2,paint);break;
                 case "eye":path(c,2,12,6,7,12,5,18,7,22,12,18,17,12,19,6,17,2,12);c.drawCircle(12,12,3,paint);break;
+                case "power":
+                    c.drawArc(4.5f,4.5f,19.5f,19.5f,-52,284,false,paint);
+                    path(c,12,3.5f,12,11.5f);break;
                 case "eye_off":
                     Path hiddenEye=new Path();
                     hiddenEye.moveTo(10,5);hiddenEye.cubicTo(15,4,19,8,22,12);

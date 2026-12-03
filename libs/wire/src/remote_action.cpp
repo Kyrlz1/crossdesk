@@ -115,6 +115,41 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_file_browser = false;
   info.supports_file_clipboard = false;
   info.file_clipboard_version = 0;
+  std::memset(info.wol_mac, 0, sizeof(info.wol_mac));
+}
+
+bool NormalizeWolMac(const std::string& raw, char (&output)[18]) {
+  char hex[12] = {};
+  std::size_t count = 0;
+  for (unsigned char c : raw) {
+    if (c == ':' || c == '-' || c == ' ' || c == '.') continue;
+    char upper = 0;
+    if (c >= '0' && c <= '9') {
+      upper = static_cast<char>(c);
+    } else if (c >= 'a' && c <= 'f') {
+      upper = static_cast<char>(c - 'a' + 'A');
+    } else if (c >= 'A' && c <= 'F') {
+      upper = static_cast<char>(c);
+    } else {
+      return false;
+    }
+    if (count >= 12) return false;
+    hex[count++] = upper;
+  }
+  if (count != 12) return false;
+  bool all_zero = true;
+  bool all_ff = true;
+  for (char h : hex) {
+    if (h != '0') all_zero = false;
+    if (h != 'F') all_ff = false;
+  }
+  if (all_zero || all_ff) return false;
+  for (std::size_t i = 0; i < 6; ++i) {
+    output[i * 3] = hex[i * 2];
+    output[i * 3 + 1] = hex[i * 2 + 1];
+    output[i * 3 + 2] = (i == 5) ? '\0' : ':';
+  }
+  return true;
 }
 
 void CopyHostName(HostInfo& info, const std::string& host_name) {
@@ -392,6 +427,16 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_file_browser", action.i.supports_file_browser},
           {"supports_file_clipboard", action.i.supports_file_clipboard},
           {"file_clipboard_version", action.i.file_clipboard_version}};
+      char normalized_wol_mac[18] = {};
+      if (action.i.wol_mac[0] != '\0') {
+        const auto* end = std::find(action.i.wol_mac,
+                                    action.i.wol_mac + sizeof(action.i.wol_mac),
+                                    '\0');
+        if (NormalizeWolMac(std::string(action.i.wol_mac, end),
+                            normalized_wol_mac)) {
+          object["host_info"]["wol_mac"] = normalized_wol_mac;
+        }
+      }
       if (!action.display_resolutions.empty())
         object["host_info"]["display_resolutions"] =
             DisplayResolutionsJson(action.display_resolutions);
@@ -665,6 +710,13 @@ bool RemoteAction::FromJson(const std::string& json_string,
           if (version.size() < sizeof(output.i.app_version) &&
               version.find('\0') == std::string::npos) {
             std::memcpy(output.i.app_version, version.c_str(), version.size() + 1);
+          }
+        }
+        const auto wol_mac = host_info_object.find("wol_mac");
+        if (wol_mac != host_info_object.end() && wol_mac->is_string()) {
+          const auto& mac = wol_mac->get_ref<const std::string&>();
+          if (mac.find('\0') == std::string::npos) {
+            NormalizeWolMac(mac, output.i.wol_mac);
           }
         }
         const auto privacy_support =
