@@ -1,7 +1,8 @@
 #include "platform.h"
 
-#include <Winsock2.h>
-#include <Windows.h>
+#include <winsock2.h>
+#include <windows.h>
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
 
