@@ -674,7 +674,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void consent(Runnable accepted){
         if(privacyDialog!=null&&privacyDialog.isShowing())return;
         Dialog dialog=new PrivacyConsentDialog(this,ui,()->{
-            preferences.edit().putBoolean("networkConsent",true).apply();appUpdates.setEnabled(foreground);renderSignaling();ensureSignaling();accepted.run();
+            preferences.edit().putBoolean("networkConsent",true).apply();renderSignaling();ensureSignaling();accepted.run();
         });
         privacyDialog=dialog;dialog.setOnDismissListener(d->{if(privacyDialog==dialog)privacyDialog=null;});dialog.show();
     }
@@ -862,7 +862,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         pendingPassword="";remoteClipboard="";hostPlatform="";displays=new JSONArray();ready=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(closeWindow){finish();return;}
         home(reason);
-        appUpdates.checkNow();
     }
     private SharedPreferences defaultsForDevice(String id) {
         SharedPreferences profile = history.deviceProfile(serverKey(), id);
@@ -1250,11 +1249,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     View updateDot(){View dot=new View(this);dot.setBackground(ui.background(RED,4));dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return dot;}
     boolean hasNetworkConsent(){return preferences.getBoolean("networkConsent",false);}
     void checkAppUpdates(){
-        if(hasNetworkConsent())appUpdates.checkNow();
-        else consent(appUpdates::checkNow);
     }
     private void renderAppUpdates(){
-        boolean available=appUpdates.updateAvailable();
+        boolean available=false;
         if(settingsUpdateDot!=null)settingsUpdateDot.setVisibility(available?View.VISIBLE:View.GONE);
         if(aboutUpdateDot!=null)aboutUpdateDot.setVisibility(available?View.VISIBLE:View.GONE);
         if(aboutUpdateLabel!=null)aboutUpdateLabel.setVisibility(available?View.VISIBLE:View.GONE);
@@ -1453,7 +1450,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if (session.isViewOnly()) controls.showViewOnlyNotice();
         if(!canUsePictureInPicture())prepareBackgroundSession(true);
         if(videoSettings.supported&&videoSettings.requestId==0)updateVideoSettings(videoSettings.selection, 0);
-        if(foreground&&preferences.getBoolean("networkConsent",false))remoteVersionCheck.connected();
+        // Remote low-version check disabled in this build.
     }
     @Override public void ended(String reason){
         if(session!=null)end(reason);
@@ -1493,11 +1490,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void cancelVideoSettingsTimeout(){if(videoSettingsTimeout!=null)mainHandler.removeCallbacks(videoSettingsTimeout);videoSettingsTimeout=null;}
     private void showRemoteUpdate(){
-        if(!ready||session==null||!foreground||pictureInPictureUi||isInPictureInPictureMode()||isFinishing()||!preferences.getBoolean("networkConsent",false))return;
-        remoteUpdateDialog=new AlertDialog.Builder(this).setTitle(L10n.tr("升级提示")).setMessage(L10n.tr(RemoteVersionCheck.NOTICE)).setPositiveButton(L10n.tr("知道了"),null).create();
-        remoteUpdateDialog.setOnDismissListener(dialog->remoteUpdateDialog=null);
-        remoteUpdateDialog.setCanceledOnTouchOutside(false);
-        remoteUpdateDialog.show();
+        return;
     }
     private void resetRemoteVersionCheck(){
         remoteVersionCheck.reset();
@@ -1560,7 +1553,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             if(!videoSettings.supported)cancelVideoSettingsTimeout();
             if(controls!=null)controls.videoSettings(videoSettings);
             if(videoSettings.supported&&!wasSupported)updateVideoSettings(videoSettings.selection, 0);
-            if(foreground&&preferences.getBoolean("networkConsent",false))remoteVersionCheck.hostInfo(info);
+            // Remote low-version check disabled in this build.
         }
     }
     private void dismissPrivacyUnlockDialog() {
@@ -1850,7 +1843,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override protected void onResume(){super.onResume();resumed=true;verifySignaling();privacyChanged();if(!isInPictureInPictureMode())enteredPictureInPicture=false;setPictureInPictureUi(isInPictureInPictureMode());updatePictureInPicture();if(ready&&!canUsePictureInPicture())prepareBackgroundSession(true);if(backgroundSession!=null)requestBackgroundNotifications();}
     // onStart marks a new visit; focus/resume callbacks must not reopen a refused notice.
     @Override protected void onPause(){resumed=false;syncKeyboardCapture();releaseKeys();if(controls!=null)controls.cancelMouseInput();if(video!=null)video.releaseMouse();super.onPause();}
-    @Override protected void onStart(){super.onStart();foreground=true;restoreBackgroundSession();appUpdates.setEnabled(preferences.getBoolean("networkConsent",false));if(!preferences.getBoolean("networkConsent",false))consent(this::renderSignaling);ensureSignaling();showConnectionMessage();}
+    @Override protected void onStart(){super.onStart();foreground=true;restoreBackgroundSession();if(!preferences.getBoolean("networkConsent",false))consent(this::renderSignaling);ensureSignaling();showConnectionMessage();}
     @Override protected void onStop(){if(session!=null)session.stopMicrophone();dismissPrivacyUnlockDialog();if(controls!=null)controls.closeKeyboard();foreground=false;appUpdates.setEnabled(false);if(privacyDialog!=null)privacyDialog.dismiss();pageHost.finish();
         markSignalingBackgrounded();
         if(connectionDialog!=null)connectionDialog.dismiss();

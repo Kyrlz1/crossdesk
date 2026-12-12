@@ -3016,7 +3016,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     }
   });
   main->on_check_for_updates([this] {
-    update_checker_->RequestCheck();
+    update_available_ = false;
     SyncMainWindow();
   });
   main->on_connection_cancel([this] {
@@ -4151,27 +4151,8 @@ void GuiApplication::PollUpdateCheck() {
     }
   }
 #endif
-  // The first tick runs after show()/event-loop startup. Poll never waits for
-  // networking and all application/model changes remain on this UI thread.
-  if (!update_checker_->Poll() ||
-      (update_checker_->status() != UpdateChecker::Status::Available &&
-       update_checker_->status() != UpdateChecker::Status::UpToDate)) {
-    return;
-  }
-  const auto& info = *update_checker_->latest();
-  latest_version_ = "v" + info.version;
-  release_name_ = info.release_name;
-  release_notes_ = info.release_notes;
-  release_date_ = info.release_date;
-  update_available_ = update_checker_->update_available();
-  std::vector<ui::ReleaseNoteBlock> blocks;
-  for (const auto& parsed : release_notes_text::Parse(release_notes_)) {
-    ui::ReleaseNoteBlock block;
-    block.content = parsed.content;
-    block.section_gap = parsed.section_gap;
-    blocks.push_back(std::move(block));
-  }
-  ui_->release_note_blocks_model->set_vector(std::move(blocks));
+  // Automatic and manual version update prompts are disabled in this build.
+  update_available_ = false;
 }
 
 void GuiApplication::ShareLocalCursorState() {
@@ -4947,27 +4928,8 @@ void GuiApplication::SyncMainWindow() {
     main->set_server_restarting(IdConnectionsAllowed() && server_restarting);
     main->set_signal_tls_error(signal_status_ ==
                                     MiniRtcSignalStatus::MiniRtcSignalTlsCertError);
-    main->set_update_available(update_available_);
-    switch (update_checker_->status()) {
-      case UpdateChecker::Status::Idle:
-        main->set_update_check_status(ui::UpdateCheckStatus::Idle);
-        break;
-      case UpdateChecker::Status::Checking:
-        main->set_update_check_status(ui::UpdateCheckStatus::Checking);
-        break;
-      case UpdateChecker::Status::UpToDate:
-        main->set_update_check_status(ui::UpdateCheckStatus::UpToDate);
-        break;
-      case UpdateChecker::Status::Available:
-        main->set_update_check_status(ui::UpdateCheckStatus::Available);
-        break;
-      case UpdateChecker::Status::Failed:
-        main->set_update_check_status(ui::UpdateCheckStatus::Failed);
-        break;
-      case UpdateChecker::Status::CertificateError:
-        main->set_update_check_status(ui::UpdateCheckStatus::CertificateError);
-        break;
-    }
+    main->set_update_available(false);
+    main->set_update_check_status(ui::UpdateCheckStatus::Idle);
     main->set_current_version(CROSSDESK_VERSION);
     main->set_latest_version(UiText(latest_version_));
     main->set_release_name(UiText(release_name_));
@@ -6213,13 +6175,8 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
     remote_service_available = props->remote_service_available_;
     if (props->net_traffic_stats_button_pressed_) remote_version = props->remote_app_version_;
     wayland_share_ended = props->wayland_share_ended_;
-    // Wait for host_info: a version still in transit is not a legacy peer.
-    if (props->remote_host_info_received_ && !props->remote_update_dismissed_) {
-      remote_update_available = props->remote_app_version_.empty() ||
-          (update_checker_->latest() &&
-           AvailableAppUpdate(props->remote_app_version_,
-                              *update_checker_->latest()).has_value());
-    }
+    // Remote low-version upgrade prompt is disabled in this build.
+    remote_update_available = false;
   }
   stream->set_automatic_disconnect_lock(lock_policy == true);
   stream->set_manual_disconnect_lock(lock_policy == false && !props->view_only_);

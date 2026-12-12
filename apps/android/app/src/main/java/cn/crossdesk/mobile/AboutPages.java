@@ -46,18 +46,9 @@ final class AboutPages {
     }
     void renderUpdates(){
         if(updateStatus==null)return;
-        updateRow.setVisibility(updates.updateAvailable()?View.VISIBLE:View.GONE);
-        updateLink.setText(L10n.format("新版本可用：v{0}",updates.availableVersion));
-        String status=!activity.hasNetworkConsent()?L10n.tr("完成隐私授权后可检查更新"):switch(updates.status){
-            case CHECKING -> L10n.tr("正在检查更新…");
-            case UP_TO_DATE -> L10n.tr("当前已是最新版本");
-            case FAILED -> L10n.tr("检查失败，请稍后重试");
-            default -> "";
-        };
-        updateStatus.setText(status);updateStatus.setVisibility(status.isEmpty()?View.GONE:View.VISIBLE);
-        updateStatus.setTextColor(updates.status==AppUpdateChecker.Status.FAILED?RED:SECONDARY);
-        checkButton.setEnabled(updates.status!=AppUpdateChecker.Status.CHECKING);
-        checkButton.setAlpha(checkButton.isEnabled()?1f:.5f);
+        updateRow.setVisibility(View.GONE);
+        updateStatus.setVisibility(View.GONE);
+        checkButton.setVisibility(View.GONE);
     }
     private void components(){
         LinearLayout content=activity.formPage("open-source",L10n.tr("开源组件"),this::show);
